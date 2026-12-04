@@ -1,0 +1,34 @@
+name: "sam3_autolabel_bls"
+backend: "python"
+max_batch_size: 0
+
+input [
+  { name: "image" data_type: TYPE_UINT8 dims: [ -1, -1, 3 ] },
+  { name: "prompts" data_type: TYPE_STRING dims: [ -1 ] },
+  { name: "score_threshold" data_type: TYPE_FP32 dims: [ 1 ] optional: true },
+  { name: "box_prompts" data_type: TYPE_FP32 dims: [ -1, 4 ] optional: true },
+  { name: "box_prompt_labels" data_type: TYPE_INT64 dims: [ -1 ] optional: true }
+]
+
+output [
+  { name: "mask_logits" data_type: TYPE_FP16 dims: [ -1, -1, -1 ] },
+  { name: "boxes" data_type: TYPE_FP32 dims: [ -1, 4 ] },
+  { name: "scores" data_type: TYPE_FP32 dims: [ -1 ] },
+  { name: "prompt_index" data_type: TYPE_INT32 dims: [ -1 ] }
+]
+
+instance_group [ { count: 1 kind: KIND_GPU } ]
+
+# Sub-models called through BLS. They must be loaded (explicit model control:
+# load them before this one).
+parameters: { key: "VISION_MODEL" value: { string_value: "sam3_1008_vision_encoder" } }
+parameters: { key: "TEXT_MODEL" value: { string_value: "sam3_prompt_text_encoder" } }
+parameters: { key: "DECODER_MODEL" value: { string_value: "sam3_1008_decoder" } }
+parameters: { key: "TOKENIZER" value: { string_value: "/triton/model_repo/sam3_1008_preprocessor/1/tokenizer.json" } }
+parameters: { key: "INPUT_SIZE" value: { string_value: "1008" } }
+# Box exemplar encoding expected by your decoder export: cxcywh_norm or xyxy_norm
+parameters: { key: "BOX_FORMAT" value: { string_value: "cxcywh_norm" } }
+# true = antialiased downscale (closer to the reference preprocessing for large frames)
+parameters: { key: "ANTIALIAS" value: { string_value: "true" } }
+parameters: { key: "DEFAULT_THRESHOLD" value: { string_value: "0.3" } }
+parameters: { key: "MAX_PROMPTS" value: { string_value: "64" } }

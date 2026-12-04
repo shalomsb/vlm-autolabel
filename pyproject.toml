@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vlm-autolabel"
+version = "0.1.0"
+description = "Auto-labeling with a VLM agent that drives SAM3 and SAM2.1 on Triton"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy",
+  "opencv-python-headless",
+  "pydantic>=2",
+  "pyyaml",
+  "openai>=1.40",
+  "tritonclient[grpc]",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pycocotools", "torch", "tokenizers"]
+
+[project.scripts]
+autolabel = "autolabel.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["autolabel*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

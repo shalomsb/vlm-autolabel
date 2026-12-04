@@ -1,0 +1,79 @@
+# vlm-autolabel example config. Everything except `labels` has a default.
+
+labels:
+  - name: car
+    description: passenger car, SUV, hatchback, taxi. Not trucks or buses.
+    sam_prompts: [car]
+  - name: truck
+    description: pickup, lorry, box truck, military truck
+    sam_prompts: [truck]
+  - name: person
+    description: any person, standing, walking or sitting; include partly hidden people
+    sam_prompts: [person]
+  # A rare class: prompt SAM3 with common parent concepts and let the VLM decide.
+  # - name: launcher
+  #   description: truck carrying missile tubes or a raised launch rail
+  #   sam_prompts: [truck, military vehicle]
+  #   min_score: 0.2
+
+# Free-text rules for the VLM (shown in its system prompt)
+instructions: |
+  Aerial drone footage. Objects can be very small; zoom into busy areas.
+  Do not label vehicles that are only reflections or on billboards.
+
+vlm:
+  base_url: http://localhost:8000/v1      # vLLM / SGLang / llama.cpp / Ollama (OpenAI API)
+  model: Qwen/Qwen3-VL-8B-Instruct
+  api_key: EMPTY
+  temperature: 0.2
+  max_tokens: 2048
+  max_image_side: 1280
+  box_order: xyxy                          # set yxyx if your model answers [y1, x1, y2, x2]
+  # Qwen3 thinking models: turn thinking off for speed, or leave it on for hard data
+  # extra_body: {chat_template_kwargs: {enable_thinking: false}}
+
+sam3:
+  backend: bls                             # bls (recommended) | ensemble | mock
+  url: localhost:8001                      # Triton gRPC
+  model_name: sam3_autolabel_bls           # for backend: ensemble -> sam3_1008_ensemble
+  score_threshold: 0.3
+  supports_box_prompts: false              # true after you verify BOX_FORMAT (triton/README.md)
+  # ensemble backend only:
+  flask_url: http://localhost:3004
+  ensemble_input_hw: [720, 1280]
+
+sam2:
+  enabled: true
+  backend: triton
+  url: localhost:8001
+  encoder_model: sam2_image_encoder        # <- your Triton model names
+  decoder_model: sam2_mask_decoder
+  input_size: 1024
+  # Tensor names: change to match your export (see triton/README.md)
+  encoder_input: image
+  encoder_outputs: [high_res_feats_0, high_res_feats_1, image_embed]
+  decoder_feature_inputs: [high_res_feats_0, high_res_feats_1, image_embed]
+  decoder_point_coords: point_coords
+  decoder_point_labels: point_labels
+  decoder_mask_input: mask_input
+  decoder_has_mask_input: has_mask_input
+  decoder_orig_im_size: null
+  decoder_masks_output: masks
+  decoder_iou_output: iou_predictions
+  auto_tighten: all                        # all | small | off
+  small_max_side_px: 128
+
+agent:
+  prepass: true
+  prepass_tiles: 1                         # 2 or 3 for small objects (drone footage)
+  max_turns: 16
+  dedup_iou: 0.7
+  auto_accept_score: null                  # e.g. 0.9 to pre-accept confident hits
+  pending_at_finish: review                # review | reject
+
+output:
+  formats: [coco, yolo, yolo_seg]
+  save_viz: true
+  save_traces: true
+  yolo_images: symlink                     # symlink | copy | none
+  exclude_review: false
