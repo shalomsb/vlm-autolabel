@@ -1,0 +1,9 @@
+# SAM2.1 prompt encoder + mask decoder (NVIDIA deepstream_tools export).
+#   point_coords [B,N,2] (1024 space; a box = 2 points labeled 2 and 3), point_labels [B,N],
+#   image_embed [B,256,64,64], high_res_feats_0, high_res_feats_1
+#   -> pred_mask [B,1,256,256] logits, iou [B,1], obj_ptr, mask_for_mem, occ_logit
+# Inputs/outputs are filled in by Triton from the engine (auto-complete).
+name: "sam2_mask_decoder"
+platform: "tensorrt_plan"
+max_batch_size: 0
+instance_group [ { count: 1 kind: KIND_GPU } ]

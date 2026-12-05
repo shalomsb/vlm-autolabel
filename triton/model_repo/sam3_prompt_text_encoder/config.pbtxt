@@ -1,0 +1,42 @@
+name: "sam3_prompt_text_encoder"
+platform: "tensorrt_plan"
+max_batch_size: 1
+
+input [
+    {
+        name: "input_ids"
+        data_type: TYPE_INT64
+        dims: [32]
+    },
+    {
+        name: "attention_mask"
+        data_type: TYPE_INT64
+        dims: [32]
+    }
+]
+
+output [
+    {
+        name: "text_features"
+        data_type: TYPE_FP32
+        dims: [32, 256]
+    },
+    {
+        name: "text_mask"
+        data_type: TYPE_BOOL
+        dims: [32]
+    }
+]
+
+instance_group [
+    {
+        count: 1
+        kind: KIND_GPU
+    }
+]
+
+optimization {
+  cuda {
+    graphs: true
+  }
+}

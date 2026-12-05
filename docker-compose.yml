@@ -1,0 +1,64 @@
+# vlm-autolabel: Triton (SAM3 + SAM2.1 TensorRT) + the labeling UI.
+# The VLM is served separately (vLLM / SGLang ...) - see the commented service below.
+#
+#   cp .env.example .env        # HUGGINGFACE_TOKEN for SAM3, DATA_DIR for your images
+#   docker compose up -d --build
+#   docker compose logs -f triton    # first start builds the engines (~30-60 min)
+#   open http://localhost:8080
+services:
+  triton:
+    build: ./triton
+    image: vlm-autolabel-triton
+    environment:
+      - HUGGINGFACE_TOKEN=${HUGGINGFACE_TOKEN:-}
+      - SAM2_MODEL=${SAM2_MODEL:-large}
+    volumes:
+      - ./models:/triton/model_repo      # built engines persist here
+      - triton-cache:/opt/cache           # checkpoints / ONNX while building
+    ports:
+      - "${TRITON_GRPC_PORT:-8001}:8001"  # gRPC (what autolabel uses)
+      - "${TRITON_METRICS_PORT:-8002}:8002"
+      # HTTP 8000 stays inside the network: vLLM usually takes 8000 on the host
+    shm_size: 2g
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  autolabel:
+    build: .
+    image: vlm-autolabel
+    command: autolabel serve --workspace /workspace --template /app/configs/docker.yaml --port 8080
+    ports:
+      - "${UI_PORT:-8080}:8080"
+    volumes:
+      - ./workspace:/workspace
+      - ${DATA_DIR:-./data}:/data           # your images: use /data/... as the folder in the UI
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # reach a VLM server running on the host
+    depends_on:
+      - triton
+    restart: unless-stopped
+
+  # vllm:
+  #   image: vllm/vllm-openai:latest
+  #   command: >
+  #     --model Qwen/Qwen3-VL-8B-Instruct --enable-auto-tool-choice --tool-call-parser hermes
+  #     --max-model-len 32768 --limit-mm-per-prompt '{"image": 8}' --gpu-memory-utilization 0.6
+  #   environment:
+  #     - HUGGING_FACE_HUB_TOKEN=${HUGGINGFACE_TOKEN:-}
+  #   volumes:
+  #     - ~/.cache/huggingface:/root/.cache/huggingface
+  #   ports: ["8000:8000"]
+  #   ipc: host
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+
+volumes:
+  triton-cache:

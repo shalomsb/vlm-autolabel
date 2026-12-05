@@ -51,7 +51,7 @@ class TritonPythonModel:
         self.max_prompts = int(params.get("MAX_PROMPTS", "64"))
         self.cache_size = int(params.get("TEXT_CACHE_SIZE", "512"))
         self.default_threshold = float(params.get("DEFAULT_THRESHOLD", "0.3"))
-        tok = params.get("TOKENIZER", "/triton/model_repo/sam3_1008_preprocessor/1/tokenizer.json")
+        tok = params.get("TOKENIZER", "/triton/model_repo/sam3_autolabel_bls/1/tokenizer.json")
         self.tokenizer = Tokenizer.from_file(tok)
         self.tokenizer.enable_padding(length=TEXT_SEQ_LEN, pad_id=PAD_TOKEN_ID)
         self.tokenizer.enable_truncation(max_length=TEXT_SEQ_LEN)

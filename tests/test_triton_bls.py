@@ -15,7 +15,8 @@ import pytest
 torch = pytest.importorskip("torch")
 from torch.utils.dlpack import to_dlpack  # noqa: E402
 
-MODEL_PY = Path(__file__).resolve().parents[1] / "triton" / "sam3_autolabel_bls" / "1" / "model.py"
+BLS_DIR = Path(__file__).resolve().parents[1] / "triton" / "model_repo" / "sam3_autolabel_bls"
+MODEL_PY = BLS_DIR / "1" / "model.py"
 GRID = 32
 
 
@@ -201,3 +202,15 @@ def test_bls_client_roundtrip(bls):
     # mask cells x 4..11, y 4..9 of a 32 grid over 640x480 -> x 80..240, y 60..150
     assert abs(d.box[0] - 80) <= 10 and abs(d.box[2] - 240) <= 10
     assert abs(d.box[1] - 60) <= 8 and abs(d.box[3] - 150) <= 8
+
+
+def test_shipped_tokenizer_matches_the_text_encoder_contract():
+    tokenizers = pytest.importorskip("tokenizers")
+    tok = tokenizers.Tokenizer.from_file(str(BLS_DIR / "1" / "tokenizer.json"))
+    tok.enable_padding(length=32, pad_id=49407)
+    tok.enable_truncation(max_length=32)
+    enc = tok.encode("white pickup truck")
+    assert len(enc.ids) == 32 and len(enc.attention_mask) == 32
+    assert sum(enc.attention_mask) >= 4 and enc.ids[-1] == 49407
+    cfg = (BLS_DIR / "config.pbtxt").read_text()
+    assert "/triton/model_repo/sam3_autolabel_bls/1/tokenizer.json" in cfg

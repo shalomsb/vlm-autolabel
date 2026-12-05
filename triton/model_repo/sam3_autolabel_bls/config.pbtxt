@@ -24,7 +24,7 @@ instance_group [ { count: 1 kind: KIND_GPU } ]
 parameters: { key: "VISION_MODEL" value: { string_value: "sam3_1008_vision_encoder" } }
 parameters: { key: "TEXT_MODEL" value: { string_value: "sam3_prompt_text_encoder" } }
 parameters: { key: "DECODER_MODEL" value: { string_value: "sam3_1008_decoder" } }
-parameters: { key: "TOKENIZER" value: { string_value: "/triton/model_repo/sam3_1008_preprocessor/1/tokenizer.json" } }
+parameters: { key: "TOKENIZER" value: { string_value: "/triton/model_repo/sam3_autolabel_bls/1/tokenizer.json" } }
 parameters: { key: "INPUT_SIZE" value: { string_value: "1008" } }
 # Box exemplar encoding expected by your decoder export: cxcywh_norm or xyxy_norm
 parameters: { key: "BOX_FORMAT" value: { string_value: "cxcywh_norm" } }

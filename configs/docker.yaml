@@ -1,0 +1,53 @@
+# Template for new UI projects when running with docker compose (Triton at triton:8001,
+# VLM on the host at :8000). Labels here are placeholders: each project sets its own.
+labels:
+- name: car
+  sam_prompts:
+  - car
+- name: person
+  sam_prompts:
+  - person
+vlm:
+  backend: openai
+  base_url: http://host.docker.internal:8000/v1
+  model: Qwen/Qwen3-VL-8B-Instruct
+  api_key: EMPTY
+  temperature: 0.2
+  max_tokens: 2048
+  max_image_side: 1280
+  box_order: xyxy
+sam3:
+  backend: bls
+  url: triton:8001
+  model_name: sam3_autolabel_bls
+  score_threshold: 0.3
+  supports_box_prompts: false
+  flask_url: http://localhost:3004
+  ensemble_input_hw:
+  - 720
+  - 1280
+sam2:
+  enabled: true
+  backend: triton
+  url: triton:8001
+  encoder_model: sam2_image_encoder
+  decoder_model: sam2_mask_decoder
+  input_size: 1024
+  auto_tighten: all
+  small_max_side_px: 128
+agent:
+  prepass: true
+  prepass_tiles: 1
+  max_turns: 16
+  dedup_iou: 0.7
+  auto_accept_score: null
+  pending_at_finish: review
+output:
+  formats:
+  - coco
+  - yolo
+  - yolo_seg
+  save_viz: true
+  save_traces: true
+  yolo_images: symlink
+  exclude_review: false

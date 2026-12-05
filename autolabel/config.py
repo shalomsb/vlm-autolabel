@@ -64,7 +64,11 @@ class Sam3Config(BaseModel):
 
 
 class Sam2Config(BaseModel):
-    """SAM2.1 image predictor on Triton (encoder + prompt decoder as two models)."""
+    """SAM2.1 image predictor on Triton (encoder + prompt decoder as two models).
+
+    Defaults match the engines that triton/ builds with NVIDIA's exporter
+    (deepstream_tools/sam2-onnx-tensorrt, the one tagger-v2 uses).
+    """
 
     enabled: bool = False
     backend: Literal["triton", "mock"] = "triton"
@@ -72,17 +76,19 @@ class Sam2Config(BaseModel):
     encoder_model: str = "sam2_image_encoder"
     decoder_model: str = "sam2_mask_decoder"
     input_size: int = 1024
-    # tensor names (defaults = the common samexporter / sam2-onnx export)
     encoder_input: str = "image"
-    encoder_outputs: list[str] = Field(default_factory=lambda: ["high_res_feats_0", "high_res_feats_1", "image_embed"])
+    # encoder outputs to request, and the decoder inputs they feed (same order)
+    encoder_outputs: list[str] = Field(default_factory=lambda: ["high_res_feat0", "high_res_feat1", "vision_feats"])
     decoder_feature_inputs: list[str] = Field(default_factory=lambda: ["high_res_feats_0", "high_res_feats_1", "image_embed"])
     decoder_point_coords: str = "point_coords"
     decoder_point_labels: str = "point_labels"
-    decoder_mask_input: str | None = "mask_input"
-    decoder_has_mask_input: str | None = "has_mask_input"
-    decoder_orig_im_size: str | None = None   # set if your decoder takes orig_im_size
-    decoder_masks_output: str = "masks"
-    decoder_iou_output: str = "iou_predictions"
+    # Other exports (samexporter / sam2-onnx) also take a mask prompt and the original size:
+    # set these to "mask_input", "has_mask_input", "orig_im_size" and the outputs to "masks", "iou_predictions".
+    decoder_mask_input: str | None = None
+    decoder_has_mask_input: str | None = None
+    decoder_orig_im_size: str | None = None
+    decoder_masks_output: str = "pred_mask"
+    decoder_iou_output: str = "iou"
     pixel_mean: list[float] = Field(default_factory=lambda: [0.485, 0.456, 0.406])
     pixel_std: list[float] = Field(default_factory=lambda: [0.229, 0.224, 0.225])
     crop_margin: float = 0.3             # context around the box, per side, relative to box size

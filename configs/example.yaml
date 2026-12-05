@@ -47,20 +47,11 @@ sam2:
   enabled: true
   backend: triton
   url: localhost:8001
-  encoder_model: sam2_image_encoder        # <- your Triton model names
+  encoder_model: sam2_image_encoder        # built by triton/ (SAM2.1 large by default)
   decoder_model: sam2_mask_decoder
   input_size: 1024
-  # Tensor names: change to match your export (see triton/README.md)
-  encoder_input: image
-  encoder_outputs: [high_res_feats_0, high_res_feats_1, image_embed]
-  decoder_feature_inputs: [high_res_feats_0, high_res_feats_1, image_embed]
-  decoder_point_coords: point_coords
-  decoder_point_labels: point_labels
-  decoder_mask_input: mask_input
-  decoder_has_mask_input: has_mask_input
-  decoder_orig_im_size: null
-  decoder_masks_output: masks
-  decoder_iou_output: iou_predictions
+  # Tensor names default to the NVIDIA export that triton/ builds. For another export
+  # (samexporter, sam2-onnx) set encoder_outputs / decoder_* here - see triton/README.md.
   auto_tighten: all                        # all | small | off
   small_max_side_px: 128
 

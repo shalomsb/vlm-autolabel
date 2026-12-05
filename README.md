@@ -36,7 +36,7 @@ a list of images that need human review, overlays for QA, and a full trace of ev
 pip install -e .            # client side: numpy, opencv, pydantic, openai, tritonclient[grpc]
 pip install -e .[ui]        # + the web UI (fastapi, uvicorn)
 pip install -e .[dev]       # + pytest, pycocotools, torch, tokenizers to run the tests
-pytest -q                   # 20 tests, no GPU or servers needed (mock backends)
+pytest -q                   # 21 tests, no GPU or servers needed (mock backends)
 ```
 
 ## Web UI
@@ -91,19 +91,26 @@ native parsing is more reliable. If your chat template rejects `tool` role messa
 `vlm.tool_results_as_user: true`. `--limit-mm-per-prompt` must be at least
 `2 + agent.keep_last_images` (older images are removed from the context automatically).
 
-## 2. Triton models
+## 2. Triton models (SAM3 1008 + SAM2.1 Large, TensorRT)
 
-See [`triton/README.md`](triton/README.md). In short:
+They are part of this repo, in [`triton/`](triton/README.md):
 
-* **SAM3:** add `triton/sam3_autolabel_bls` to your model repo. It reuses your existing
-  `sam3_1008_vision_encoder`, `sam3_1008_decoder` and `sam3_prompt_text_encoder` engines. It is stateless:
-  each request carries its own prompts, so several images can run in parallel. The vision encoder runs once
-  per request, and text features are cached per phrase.
-* **SAM2.1:** use your encoder and decoder engines as two Triton models, and set their names and tensor names
-  in the `sam2:` section of the config.
-* No server changes? Set `sam3.backend: ensemble` to use your current `sam3_1008_ensemble` together with the
-  Flask prompt listener on :3004. Calls are then serialized, because the prompt is global state, and box
-  exemplars are not available.
+```bash
+cp .env.example .env                 # HUGGINGFACE_TOKEN (facebook/sam3 is gated), DATA_DIR
+docker compose up -d --build         # Triton on :8001 + the UI on :8080
+docker compose logs -f triton        # first start builds the engines into ./models (once)
+```
+
+* **SAM3:** engines at 1008×1008 FP16 (usls export, the tagger-v2 recipe), plus `sam3_autolabel_bls`. The
+  BLS model is stateless: each request carries its own prompts, so several images can run in parallel. The
+  vision encoder runs once per request, and text features are cached per phrase.
+* **SAM2.1 Large:** image encoder and mask decoder, FP16 (NVIDIA's exporter, as in tagger-v2's tracker).
+  `SAM2_MODEL` switches to tiny, small or base_plus.
+* The VLM runs separately, for example vLLM on the host on port 8000. The compose file has a commented
+  `vllm` service.
+* Already running SAM3 on your own Triton? Copy `triton/model_repo/sam3_autolabel_bls` into it. Or set
+  `sam3.backend: ensemble` to use `sam3_1008_ensemble` with the Flask prompt listener on :3004. Calls are then
+  serialized, and box exemplars are not available.
 
 ## 3. Check, then run
 
@@ -194,7 +201,8 @@ autolabel/
   cli.py          autolabel run | export | check | serve
   server.py       web UI API: projects, review/edit, background jobs, SAM2.1/SAM3 on demand, export zip
   web/            built UI (from frontend/)
-triton/sam3_autolabel_bls/   the stateless multi-prompt SAM3 BLS model
+triton/                      Dockerfile + build scripts + model_repo: SAM3 1008, sam3_autolabel_bls, SAM2.1 (large)
+docker-compose.yml           triton + UI (+ commented vLLM)
 frontend/                    React + Vite UI (canvas, styles and modals adapted from tagger-v2)
 tests/                       mock end-to-end, BLS against a fake python backend, client contracts, API
 ```

@@ -80,6 +80,7 @@ def test_sam3_bls_client_against_bls_model(bls, monkeypatch):  # noqa: F811
 
 
 def test_sam2_client_maps_box_into_crop(monkeypatch):
+    """Tensor names/shapes = the NVIDIA export that triton/scripts/setup_sam2.sh builds."""
     import autolabel.backends.sam2_triton as s2
     cfg = Sam2Config(enabled=True)
     seen = {}
@@ -87,26 +88,26 @@ def test_sam2_client_maps_box_into_crop(monkeypatch):
     def handler(model, a):
         if model == cfg.encoder_model:
             x = a["image"]
+            assert set(a) == {"image"}
             assert x.shape == (1, 3, 1024, 1024) and x.dtype == np.float32
             seen["enc"] = seen.get("enc", 0) + 1
-            return {"high_res_feats_0": np.zeros((1, 32, 256, 256), np.float32),
-                    "high_res_feats_1": np.zeros((1, 64, 128, 128), np.float32),
-                    "image_embed": np.zeros((1, 256, 64, 64), np.float32)}
+            return {"high_res_feat0": np.zeros((1, 32, 256, 256), np.float32),
+                    "high_res_feat1": np.zeros((1, 64, 128, 128), np.float32),
+                    "vision_feats": np.zeros((1, 256, 64, 64), np.float32)}
         assert model == cfg.decoder_model
-        for k in ("image_embed", "high_res_feats_0", "high_res_feats_1", "point_coords", "point_labels",
-                  "mask_input", "has_mask_input"):
-            assert k in a, k
+        assert set(a) == {"point_coords", "point_labels", "image_embed", "high_res_feats_0", "high_res_feats_1"}
+        assert a["image_embed"].shape == (1, 256, 64, 64) and a["high_res_feats_0"].shape == (1, 32, 256, 256)
         pc, pl = a["point_coords"][0], a["point_labels"][0]
         assert pl.tolist()[-2:] == [2.0, 3.0]
         x1, y1 = pc[-2]
         x2, y2 = pc[-1]
         seen["coords"] = pc[-2:].copy()
-        masks = np.full((1, 3, 256, 256), -5.0, np.float32)
+        masks = np.full((1, 1, 256, 256), -5.0, np.float32)
         # object = the box shrunk by 10% (in 1024 space -> 256 grid)
         g = lambda v: int(round(v / 4))  # noqa: E731
         dx, dy = (x2 - x1) * 0.1, (y2 - y1) * 0.1
-        masks[0, 1, g(y1 + dy):g(y2 - dy), g(x1 + dx):g(x2 - dx)] = 5.0
-        return {"masks": masks, "iou_predictions": np.array([[0.2, 0.9, 0.5]], np.float32)}
+        masks[0, 0, g(y1 + dy):g(y2 - dy), g(x1 + dx):g(x2 - dx)] = 5.0
+        return {"pred_mask": masks, "iou": np.array([[0.9]], np.float32)}
 
     monkeypatch.setattr(s2, "_grpc", fake_grpc(handler))
     client = s2.Sam2Triton(cfg)

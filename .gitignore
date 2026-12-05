@@ -8,3 +8,6 @@ runs/
 out/
 frontend/node_modules/
 workspace/
+/models/
+/data/
+.env
