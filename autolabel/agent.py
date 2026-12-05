@@ -93,11 +93,16 @@ class LabelingAgent:
         image = load_rgb(path) if image is None else image
         session = ImageSession(str(path), image, dedup_iou=cfg.agent.dedup_iou)
         ctx = ToolContext(cfg, self.sam3, self.sam2, session)
-        prepass_txt = self._prepass(ctx) if cfg.agent.prepass else ""
-        messages = [{"role": "system", "content": self.system}, self._first_message(ctx, prepass_txt)]
+        sam_only = self.vlm is None
+        prepass_txt = self._prepass(ctx) if (cfg.agent.prepass or sam_only) else ""
+        if sam_only:
+            self._sam_only(session)
+            messages = []
+        else:
+            messages = [{"role": "system", "content": self.system}, self._first_message(ctx, prepass_txt)]
         trace, vlm_seconds, tokens = [], 0.0, [0, 0]
         nudges, turn = 0, 0
-        for turn in range(1, cfg.agent.max_turns + 1):
+        for turn in range(1, (0 if sam_only else cfg.agent.max_turns) + 1):
             prune_images(messages, cfg.agent.keep_last_images)
             t0 = time.perf_counter()
             reply = self.vlm.chat(messages, self.tools)
@@ -161,7 +166,8 @@ class LabelingAgent:
             "width": session.W,
             "height": session.H,
             "status": "done",
-            "finished_by_vlm": session.finished,
+            "mode": "sam_only" if sam_only else "vlm",
+            "finished_by_vlm": session.finished and not sam_only,
             "review": bool(session.review_reasons),
             "review_reasons": sorted(set(session.review_reasons)),
             "notes": session.notes,
@@ -181,6 +187,28 @@ class LabelingAgent:
             "_trace": trace,
             "_messages": strip_images_for_trace(messages),
         }
+
+    def _sam_only(self, s: ImageSession) -> None:
+        """No VLM: keep prepass hits whose phrase belongs to exactly one label."""
+        cfg = self.cfg
+        thr = cfg.agent.auto_accept_score if cfg.agent.auto_accept_score is not None else cfg.sam3.score_threshold
+        owners_of: dict[str, set] = {}
+        for spec in cfg.labels:
+            for p in spec.sam_prompts:
+                owners_of.setdefault(p, set()).add(spec.name)
+        ambiguous = 0
+        for c in s.by_status("pending"):
+            owners = set().union(*[owners_of.get(p, set()) for p in c.phrases]) if c.phrases else set()
+            if len(owners) == 1 and c.score >= thr:
+                c.status, c.label = "accepted", next(iter(owners))
+            elif len(owners) > 1:
+                ambiguous += 1
+            else:
+                c.status, c.note = "rejected", "sam-only: below threshold"
+        if ambiguous:
+            s.review_reasons.append(f"{ambiguous} candidates match several labels")
+        s.notes = "SAM-only mode (no VLM)"
+        s.finished = True
 
     def _auto_tighten(self, ctx: ToolContext) -> list[str]:
         cfg = self.cfg

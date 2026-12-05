@@ -22,6 +22,7 @@ instructions: |
   Do not label vehicles that are only reflections or on billboards.
 
 vlm:
+  backend: openai                          # openai (any OpenAI-compatible server) | none (SAM-only)
   base_url: http://localhost:8000/v1      # vLLM / SGLang / llama.cpp / Ollama (OpenAI API)
   model: Qwen/Qwen3-VL-8B-Instruct
   api_key: EMPTY

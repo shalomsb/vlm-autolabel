@@ -92,6 +92,11 @@ def cmd_check(a):
     sys.exit(0 if ok else 1)
 
 
+def cmd_serve(a):
+    from .server import serve
+    serve(a.workspace, a.template, a.host, a.port)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="autolabel", description="VLM + SAM3/SAM2.1 auto-labeling")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -121,6 +126,13 @@ def main(argv=None):
     p = sub.add_parser("check", help="test Triton models and VLM tool calling")
     common(p)
     p.set_defaults(fn=cmd_check)
+
+    p = sub.add_parser("serve", help="start the web UI")
+    p.add_argument("--workspace", "-w", default="./workspace", help="folder that holds the projects")
+    p.add_argument("--template", "-t", help="YAML used as the starting config of new projects")
+    p.add_argument("--host", default="0.0.0.0")
+    p.add_argument("--port", type=int, default=8080)
+    p.set_defaults(fn=cmd_serve)
 
     a = ap.parse_args(argv)
     a.fn(a)

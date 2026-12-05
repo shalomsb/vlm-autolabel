@@ -17,13 +17,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pycocotools", "torch", "tokenizers"]
+ui = ["fastapi", "uvicorn[standard]", "python-multipart"]
+dev = ["pytest", "pycocotools", "torch", "tokenizers", "fastapi", "uvicorn", "python-multipart", "httpx"]
 
 [project.scripts]
 autolabel = "autolabel.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["autolabel*"]
+
+[tool.setuptools.package-data]
+autolabel = ["web/*", "web/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

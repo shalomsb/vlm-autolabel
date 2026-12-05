@@ -34,9 +34,42 @@ a list of images that need human review, overlays for QA, and a full trace of ev
 
 ```bash
 pip install -e .            # client side: numpy, opencv, pydantic, openai, tritonclient[grpc]
+pip install -e .[ui]        # + the web UI (fastapi, uvicorn)
 pip install -e .[dev]       # + pytest, pycocotools, torch, tokenizers to run the tests
-pytest -q                   # 17 tests, no GPU or servers needed (mock backends)
+pytest -q                   # 20 tests, no GPU or servers needed (mock backends)
 ```
+
+## Web UI
+
+![UI](docs/ui.jpg)
+
+```bash
+autolabel serve --workspace ./workspace --template configs/example.yaml --port 8080
+# open http://<gpu-machine>:8080
+```
+
+The UI is built from tagger-v2: the same dark theme, canvas (draw / move / resize, pan, zoom), class colors
+and hotkeys.
+
+* **Projects:** each project is an images folder on the server, a zip upload or a video (sampled at N fps),
+  plus labels. The template YAML supplies the VLM and Triton settings; edit them per project under *config*.
+  *SAM only* mode skips the VLM. It is fast and good for a first pass.
+* **Run:** ▶ run labels the images in the background (to-do / needs review / errors / all, N in parallel). The
+  progress bar and log update live. Images you edited or approved are skipped unless you say otherwise.
+* **Review:** filter by status (to do, review, auto ok, approved, error). Each image shows why it needs review,
+  the VLM's notes, and every label's source (SAM3, SAM2.1, VLM box, you). *Agent trace* shows each turn's tool
+  calls with arguments and results. Click a call to expand it.
+* **Fix:** drag a box, `1-9` relabel, `S` tighten with SAM2.1, `G` SAM3 prompt (with tiles), `R` re-run the agent
+  on this image, `D` delete, `Ctrl+Z` undo, `Enter` approve and go to the next image. Edits save on their own.
+* **Export:** COCO, YOLO or YOLO-seg as a zip, with or without images, optionally skipping images that still
+  need review.
+
+Everything is stored as files in `workspace/<project>/`, in the same layout as `autolabel run`. The UI and
+the CLI can work on the same data. Before a re-run or your first edit, the previous version of an image's
+labels is copied to `history/`. The server has no login, so run it on a trusted network.
+
+Frontend development: `cd frontend && npm install && npm run dev` (port 5173, proxied to the server on port 8080).
+`npm run build` writes the static UI into `autolabel/web/`, which `autolabel serve` serves.
 
 ## 1. Serve the VLM (OpenAI API with tool calling)
 
@@ -158,7 +191,10 @@ autolabel/
   backends/       sam3_triton.py (bls, ensemble), sam2_triton.py, mock.py
   export.py       COCO / YOLO / YOLO-seg / review / summary
   runner.py       folder runner (threads, resume)
-  cli.py          autolabel run | export | check
+  cli.py          autolabel run | export | check | serve
+  server.py       web UI API: projects, review/edit, background jobs, SAM2.1/SAM3 on demand, export zip
+  web/            built UI (from frontend/)
 triton/sam3_autolabel_bls/   the stateless multi-prompt SAM3 BLS model
-tests/                       mock end-to-end, BLS against a fake python backend, client contracts
+frontend/                    React + Vite UI (canvas, styles and modals adapted from tagger-v2)
+tests/                       mock end-to-end, BLS against a fake python backend, client contracts, API
 ```

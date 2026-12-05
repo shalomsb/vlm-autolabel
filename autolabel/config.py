@@ -29,6 +29,8 @@ class LabelSpec(BaseModel):
 class VLMConfig(BaseModel):
     """Any OpenAI-compatible chat endpoint with tool calling (vLLM, SGLang, llama.cpp, Ollama...)."""
 
+    # "none" = SAM-only mode: SAM3 prepass hits are kept by score, no VLM verification
+    backend: Literal["openai", "none"] = "openai"
     base_url: str = "http://localhost:8000/v1"
     model: str = "Qwen/Qwen3-VL-8B-Instruct"
     api_key: str = "EMPTY"

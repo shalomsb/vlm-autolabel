@@ -47,12 +47,14 @@ def export_coco(results, label_names, out_path: Path, images_root: Path, exclude
             fname = str(p)
         images.append({"id": iid, "file_name": fname, "width": r["width"], "height": r["height"]})
         for a in r["annotations"]:
+            if a["label"] not in cat_id:  # label removed from the project
+                continue
             x1, y1, x2, y2 = a["bbox"]
-            seg = a["polygons"] or [[x1, y1, x2, y1, x2, y2, x1, y2]]
+            seg = a.get("polygons") or [[x1, y1, x2, y1, x2, y2, x1, y2]]
             anns.append({"id": aid, "image_id": iid, "category_id": cat_id[a["label"]],
                          "bbox": [round(x1, 2), round(y1, 2), round(x2 - x1, 2), round(y2 - y1, 2)],
-                         "area": a["area"], "segmentation": seg, "iscrowd": 0,
-                         "score": a["score"], "source": a["source"]})
+                         "area": a.get("area", (x2 - x1) * (y2 - y1)), "segmentation": seg, "iscrowd": 0,
+                         "score": a.get("score", 1.0), "source": a.get("source", "human")})
             aid += 1
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps({"info": {"description": "vlm-autolabel"}, "images": images,
@@ -61,7 +63,7 @@ def export_coco(results, label_names, out_path: Path, images_root: Path, exclude
 
 
 def _yolo_poly(a, w, h) -> list[float]:
-    if a["polygons"]:
+    if a.get("polygons"):
         poly = max(a["polygons"], key=len)  # YOLO-seg takes one polygon per object
     else:
         x1, y1, x2, y2 = a["bbox"]
@@ -85,6 +87,8 @@ def export_yolo(results, label_names, out_dir: Path, images_root: Path, seg: boo
         w, h = r["width"], r["height"]
         lines = []
         for a in r["annotations"]:
+            if a["label"] not in idx:
+                continue
             if seg:
                 coords = _yolo_poly(a, w, h)
             else:
@@ -137,7 +141,8 @@ def export_all(cfg, out_dir: Path, images_root: Path, formats=None, exclude_revi
         "errors": sum(1 for r in results if r.get("status") != "done"),
         "needs_review": sum(1 for r in results if r.get("review")),
         "labels_per_class": dict(per_label),
-        "mean_seconds_per_image": round(sum(r["stats"]["total_seconds"] for r in done) / max(1, len(done)), 2),
+        "mean_seconds_per_image": round(sum(r.get("stats", {}).get("total_seconds", 0) for r in done)
+                                        / max(1, len(done)), 2),
         "exports": report,
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

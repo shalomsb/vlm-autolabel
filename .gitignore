@@ -6,3 +6,5 @@ build/
 dist/
 runs/
 out/
+frontend/node_modules/
+workspace/
